@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Notes</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: #111b21; color: #e9edef; height: 100vh; display: flex; flex-direction: column; }
+    /* Disguise Screen */
+    #lock-screen { display: flex; flex-direction: column; height: 100%; background: #f5f5f5; color: #222; padding: 20px; }
+    #lock-screen h2 { margin-bottom: 12px; }
+    #note-area { flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; resize: none; }
+    #unlock-btn { margin-top: 12px; padding: 10px; background: #222; color: #fff; border: none; border-radius: 6px; font-size: 14px; }
+    /* Chat Screen */
+    #chat-screen { display: none; flex-direction: column; height: 100%; }
+    header { background: #202c33; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header .title { font-weight: 600; font-size: 17px; }
+    header button { background: transparent; border: none; color: #aebac1; font-size: 14px; cursor: pointer; margin-left: 10px; }
+    #messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 9px 12px; border-radius: 10px; font-size: 15px; line-height: 1.4; }
+    .user { align-self: flex-end; background: #005c4b; color: #fff; }
+    .bot { align-self: flex-start; background: #202c33; color: #e9edef; }
+    #input-bar { display: flex; padding: 10px; background: #202c33; gap: 8px; }
+    #user-input { flex: 1; padding: 10px 14px; border-radius: 20px; border: none; background: #2a3942; color: #fff; font-size: 15px; outline: none; }
+    #send-btn { background: #00a884; color: #fff; border: none; padding: 0 18px; border-radius: 20px; font-weight: 600; cursor: pointer; }
+    /* Settings Modal */
+    #settings-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; padding: 16px; }
+    .modal-box { background: #202c33; padding: 20px; border-radius: 12px; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px; }
+    .modal-box input, .modal-box textarea { padding: 8px; border-radius: 6px; border: 1px solid #3b4a54; background: #111b21; color: #fff; }
+    .modal-box button { padding: 10px; border: none; border-radius: 6px; background: #00a884; color: #fff; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <!-- Disguised Notes Screen -->
+  <div id="lock-screen">
+    <h2>Quick Notes</h2>
+    <textarea id="note-area" placeholder="Write your daily notes here..."></textarea>
+    <button id="unlock-btn">Save Note</button>
+  </div>
+
+  <!-- Hidden Chat Screen -->
+  <div id="chat-screen">
+    <header>
+      <span class="title" id="bot-name-display">Ananya</span>
+      <div>
+        <button onclick="openSettings()">⚙️ Settings</button>
+        <button onclick="lockApp()">🔒 Hide</button>
+      </div>
+    </header>
+    <div id="messages"></div>
+    <div id="input-bar">
+      <input type="text" id="user-input" placeholder="Type a message..." />
+      <button id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal">
+    <div class="modal-box">
+      <h3>Chat Settings</h3>
+      <label>Gemini API Key</label>
+      <input type="password" id="api-key-input" placeholder="AIza..." />
+      <label>Her Name</label>
+      <input type="text" id="name-input" value="Ananya" />
+      <label>Secret Word (to unlock from Notes)</label>
+      <input type="text" id="secret-input" value="1234" />
+      <label>Personality Prompt</label>
+      <textarea id="prompt-input" rows="3">You are Ananya, a warm, caring, and playful virtual girlfriend. Reply naturally in short Hinglish messages like on WhatsApp.</textarea>
+      <button onclick="saveSettings()">Save & Close</button>
+      <button style="background:#3b4a54;" onclick="clearChat()">Clear Chat History</button>
+    </div>
+  </div>
+
+  <script>
+    const lockScreen = document.getElementById('lock-screen');
+    const chatScreen = document.getElementById('chat-screen');
+    const noteArea = document.getElementById('note-area');
+    const messagesDiv = document.getElementById('messages');
+    const userInput = document.getElementById('user-input');
+
+    let apiKey = localStorage.getItem('vgf_key') || '';
+    let botName = localStorage.getItem('vgf_name') || 'Ananya';
+    let secretWord = localStorage.getItem('vgf_secret') || '1234';
+    let systemPrompt = localStorage.getItem('vgf_prompt') || 'You are Ananya, a warm, caring, and playful virtual girlfriend. Reply naturally in short Hinglish messages like on WhatsApp.';
+    let history = JSON.parse(localStorage.getItem('vgf_history') || '[]');
+
+    document.getElementById('bot-name-display').textContent = botName;
+    renderHistory();
+
+    // Unlock if the user types the secret word in the note and taps Save Note
+    document.getElementById('unlock-btn').addEventListener('click', () => {
+      if (noteArea.value.trim() === secretWord) {
+        noteArea.value = '';
+        lockScreen.style.display = 'none';
+        chatScreen.style.display = 'flex';
+      } else {
+        alert('Note saved!');
+      }
+    });
+
+    function lockApp() {
+      chatScreen.style.display = 'none';
+      lockScreen.style.display = 'flex';
+    }
+
+    function openSettings() {
+      document.getElementById('api-key-input').value = apiKey;
+      document.getElementById('name-input').value = botName;
+      document.getElementById('secret-input').value = secretWord;
+      document.getElementById('prompt-input').value = systemPrompt;
+      document.getElementById('settings-modal').style.display = 'flex';
+    }
+
+    function saveSettings() {
+      apiKey = document.getElementById('api-key-input').value.trim();
+      botName = document.getElementById('name-input').value.trim() || 'Ananya';
+      secretWord = document.getElementById('secret-input').value.trim() || '1234';
+      systemPrompt = document.getElementById('prompt-input').value.trim();
+      localStorage.setItem('vgf_key', apiKey);
+      localStorage.setItem('vgf_name', botName);
+      localStorage.setItem('vgf_secret', secretWord);
+      localStorage.setItem('vgf_prompt', systemPrompt);
+      document.getElementById('bot-name-display').textContent = botName;
+      document.getElementById('settings-modal').style.display = 'none';
+    }
+
+    function clearChat() {
+      history = [];
+      localStorage.setItem('vgf_history', '[]');
+      renderHistory();
+      document.getElementById('settings-modal').style.display = 'none';
+    }
+
+    function renderHistory() {
+      messagesDiv.innerHTML = '';
+      history.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'msg ' + (m.role === 'user' ? 'user' : 'bot');
+        div.textContent = m.text;
+        messagesDiv.appendChild(div);
+      });
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text) return;
+      if (!apiKey) {
+        alert('Please tap Settings and paste your Gemini API key first.');
+        return;
+      }
+
+      history.push({ role: 'user', text });
+      localStorage.setItem('vgf_history', JSON.stringify(history));
+      renderHistory();
+      userInput.value = '';
+
+      const contents = history.map(m => ({
+        role: m.role === 'user' ? 'user' : 'model',
+        parts: [{ text: m.text }]
+      }));
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents
+          })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Oops, could not reply right now.';
+        history.push({ role: 'model', text: reply });
+        localStorage.setItem('vgf_history', JSON.stringify(history));
+        renderHistory();
+      } catch (e) {
+        alert('Network error. Check your internet or API key.');
+      }
+    }
+
+    userInput.addEventListener('keypress', e => {
+      if (e.key === 'Enter') sendMessage();
+    });
+  </script>
+</body>
+</html>
